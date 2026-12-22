@@ -1,12 +1,12 @@
 /**
  * 认证服务配置（唯一出口）。
  *
- * 现状：只连 staging 认证 Worker（`inp-auth-staging`）。
+ * 现状：默认连生产认证 Worker（`inp-auth`，https://inp-auth.iceair709394.workers.dev）。
  * 本地联调（mock）用构建期环境变量 `PUBLIC_AUTH_API_BASE` 覆盖，页面与服务层都不许写死地址。
- * 生产地址不预置在这里：上线前由项目负责人单独授权后再改这一处。
+ * 需要连 staging 时同样用 `PUBLIC_AUTH_API_BASE` 覆盖，不再改这一处默认值。
  */
 
-const DEFAULT_AUTH_API_BASE = 'https://inp-auth-staging.iceair709394.workers.dev';
+const DEFAULT_AUTH_API_BASE = 'https://inp-auth.iceair709394.workers.dev';
 
 function resolveAuthApiBase(): string {
   const override = import.meta.env.PUBLIC_AUTH_API_BASE;
@@ -16,7 +16,7 @@ function resolveAuthApiBase(): string {
   return base.replace(/\/+$/, '');
 }
 
-/** 当前认证 API 基础地址（默认 staging，可被 PUBLIC_AUTH_API_BASE 覆盖） */
+/** 当前认证 API 基础地址（默认生产，可被 PUBLIC_AUTH_API_BASE 覆盖） */
 export const AUTH_API_BASE = resolveAuthApiBase();
 
 /** 登录态 token 在 localStorage 的键名（不写进 URL、不打日志） */

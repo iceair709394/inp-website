@@ -4,7 +4,7 @@
  *
  * 分工：
  *   页面只负责结构与交互，接口调用全部在 src/lib/auth/client.ts（内部走 requestJson）；
- *   API 地址只在 src/config/auth.ts 出现一次（默认 staging，可用 PUBLIC_AUTH_API_BASE 覆盖）。
+ *   API 地址只在 src/config/auth.ts 出现一次（默认生产，可用 PUBLIC_AUTH_API_BASE 覆盖）。
  *
  * 边界（本页不做）：邮箱密码登录、第三方登录、找回密码、改邮箱、设备管理。
  * token 只进 localStorage 与 Authorization 头；不写 URL、不打日志、不渲染成可见文字。
