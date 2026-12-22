@@ -5,7 +5,7 @@
  * 失败时退出码 1，并逐条列出问题页码与原因。
  *
  * 覆盖的检查项：
- *   R1  14 个语言页面 + 404 + robots + sitemap 全部存在
+ *   R1  24 个语言页面 + 404 + robots + sitemap 全部存在
  *   R2  每页恰有一个 canonical，且 canonical 与自身路由一致
  *   R3  canonical 不重复（避免多页争同一规范地址）
  *   R4  每页有 title / description，且含全部语言 hreflang（含 x-default）
@@ -38,6 +38,7 @@ const PAGES = [
   'terms',
   'refund',
   'compliance',
+  'auth',
 ];
 
 const BRAND_LINE = 'INP — I&#39;m Not Perfect.';

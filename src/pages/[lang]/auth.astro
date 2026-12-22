@@ -1,0 +1,444 @@
+---
+/**
+ * 认证页：/zh/auth/、/en/auth/。
+ *
+ * 分工：
+ *   页面只负责结构与交互，接口调用全部在 src/lib/auth/client.ts（内部走 requestJson）；
+ *   API 地址只在 src/config/auth.ts 出现一次（默认 staging，可用 PUBLIC_AUTH_API_BASE 覆盖）。
+ *
+ * 边界（本页不做）：邮箱密码登录、第三方登录、找回密码、改邮箱、设备管理。
+ * token 只进 localStorage 与 Authorization 头；不写 URL、不打日志、不渲染成可见文字。
+ */
+import PageLayout from '@/layouts/PageLayout.astro';
+import Section from '@/components/Section.astro';
+import { requireLocale, localeStaticPaths } from '@/i18n/routing';
+import { getBrand } from '@/data/brand';
+
+export function getStaticPaths() {
+  return localeStaticPaths();
+}
+
+const locale = requireLocale(Astro.params.lang);
+const brand = getBrand(locale);
+
+const COPY = {
+  zh: {
+    pageTitle: '登录 / 注册',
+    description: '用邮箱验证码登录或注册 INP 账号；注册需要邀请码，登录状态只保存在本机浏览器。',
+    heading: '登录 / 注册',
+    intro:
+      '用邮箱验证码登录已有账号，或用邀请码注册新账号。登录状态只保存在这台设备的浏览器里，不会写进网址。',
+    tabLogin: '登录',
+    tabRegister: '注册',
+    tablistLabel: '登录或注册',
+    emailLabel: '邮箱',
+    emailPlaceholder: 'you@example.com',
+    inviteLabel: '邀请码',
+    invitePlaceholder: 'INP-…',
+    inviteHint: '邀请码由 INP 发放；校验通过后才会发送验证码。',
+    codeLabel: '6 位验证码',
+    codePlaceholder: '六位数字',
+    sendCode: '发送验证码',
+    sendCodeRegister: '验证邀请并发送验证码',
+    verify: '验证并登录',
+    signedInAs: '当前账号：',
+    logout: '退出登录',
+    footnote: '验证码 5 分钟内有效。收不到邮件时先看垃圾箱，或稍后重试。',
+    msgChecking: '正在检查登录状态…',
+    msgSent: '验证码已发送，请查收邮箱后输入 6 位数字。',
+    msgSignedIn: '已登录。',
+    msgRestored: '已恢复上次登录。',
+    msgSignedOut: '已退出登录。',
+    msgEmailInvalid: '请输入合法邮箱地址。',
+    msgInviteRequired: '请输入邀请码。',
+    msgCodeInvalid: '请输入 6 位数字验证码。',
+  },
+  en: {
+    pageTitle: 'Sign in / Register',
+    description:
+      'Sign in to INP with an email code, or register with an invite code. Your session stays in this browser only.',
+    heading: 'Sign in / Register',
+    intro:
+      'Sign in with an email code, or register a new account with an invite code. Your session stays in this browser on this device and never goes into the URL.',
+    tabLogin: 'Sign in',
+    tabRegister: 'Register',
+    tablistLabel: 'Sign in or register',
+    emailLabel: 'Email',
+    emailPlaceholder: 'you@example.com',
+    inviteLabel: 'Invite code',
+    invitePlaceholder: 'INP-…',
+    inviteHint: 'Invite codes are issued by INP. We send a code only after the invite is validated.',
+    codeLabel: '6-digit code',
+    codePlaceholder: 'Six digits',
+    sendCode: 'Send code',
+    sendCodeRegister: 'Validate invite and send code',
+    verify: 'Verify and sign in',
+    signedInAs: 'Signed in as',
+    logout: 'Sign out',
+    footnote: 'Codes are valid for 5 minutes. If the email does not arrive, check spam or try again later.',
+    msgChecking: 'Checking your session…',
+    msgSent: 'Code sent. Check your inbox and enter the 6-digit code.',
+    msgSignedIn: 'Signed in.',
+    msgRestored: 'Session restored.',
+    msgSignedOut: 'Signed out.',
+    msgEmailInvalid: 'Enter a valid email address.',
+    msgInviteRequired: 'Enter your invite code.',
+    msgCodeInvalid: 'Enter the 6-digit code.',
+  },
+} as const;
+
+const copy = COPY[locale];
+const title = `${copy.pageTitle} — ${brand.name}`;
+---
+
+<PageLayout locale={locale} path="/auth" title={title} description={copy.description}>
+  <Section heading={copy.heading} level="h1">
+    <p class="max-w-3xl text-base">{copy.intro}</p>
+  </Section>
+
+  <Section>
+    <div
+      class="max-w-md border p-5 sm:p-6"
+      data-auth-root
+      data-locale={locale}
+      data-msg-checking={copy.msgChecking}
+      data-msg-sent={copy.msgSent}
+      data-msg-signedin={copy.msgSignedIn}
+      data-msg-restored={copy.msgRestored}
+      data-msg-signedout={copy.msgSignedOut}
+      data-msg-emailinvalid={copy.msgEmailInvalid}
+      data-msg-inviterequired={copy.msgInviteRequired}
+      data-msg-codeinvalid={copy.msgCodeInvalid}
+    >
+      <div class="flex gap-2 text-sm" role="tablist" aria-label={copy.tablistLabel} data-tabs>
+        <button
+          type="button"
+          role="tab"
+          aria-selected="true"
+          class="border px-3 py-1.5 aria-selected:font-semibold"
+          data-mode="login"
+        >
+          {copy.tabLogin}
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected="false"
+          class="border px-3 py-1.5 aria-selected:font-semibold"
+          data-mode="register"
+        >
+          {copy.tabRegister}
+        </button>
+      </div>
+
+      <form class="mt-5 space-y-4" data-form novalidate>
+        <div>
+          <label class="block text-sm font-semibold" for="auth-email">{copy.emailLabel}</label>
+          <input
+            id="auth-email"
+            name="email"
+            type="email"
+            autocomplete="email"
+            required
+            class="mt-1 w-full border px-3 py-2 text-sm"
+            placeholder={copy.emailPlaceholder}
+            data-email
+          />
+        </div>
+
+        <div data-invite-field hidden>
+          <label class="block text-sm font-semibold" for="auth-invite">{copy.inviteLabel}</label>
+          <input
+            id="auth-invite"
+            name="invite_code"
+            type="text"
+            autocomplete="off"
+            spellcheck="false"
+            class="mt-1 w-full border px-3 py-2 text-sm"
+            placeholder={copy.invitePlaceholder}
+            data-invite
+          />
+          <p class="mt-1 text-xs opacity-70">{copy.inviteHint}</p>
+        </div>
+
+        <button
+          type="submit"
+          class="w-full border px-3 py-2 text-sm font-semibold disabled:opacity-50"
+          data-send
+          data-label-login={copy.sendCode}
+          data-label-register={copy.sendCodeRegister}
+        >
+          {copy.sendCode}
+        </button>
+
+        <div class="space-y-3 border-t pt-4" data-code-step hidden>
+          <div>
+            <label class="block text-sm font-semibold" for="auth-code">{copy.codeLabel}</label>
+            <input
+              id="auth-code"
+              name="code"
+              type="text"
+              inputmode="numeric"
+              maxlength="6"
+              autocomplete="one-time-code"
+              class="mt-1 w-full border px-3 py-2 text-sm"
+              placeholder={copy.codePlaceholder}
+              data-code
+            />
+          </div>
+          <button
+            type="button"
+            class="w-full border px-3 py-2 text-sm font-semibold disabled:opacity-50"
+            data-verify
+          >
+            {copy.verify}
+          </button>
+        </div>
+
+        <p class="text-sm" role="status" aria-live="polite" data-status></p>
+        <p class="text-sm font-semibold" role="alert" data-error hidden></p>
+      </form>
+
+      <div class="mt-5 space-y-3" data-signed-in hidden>
+        <p class="text-sm">
+          {copy.signedInAs}<span class="font-semibold" data-email-display></span>
+        </p>
+        <button
+          type="button"
+          class="border px-3 py-2 text-sm font-semibold disabled:opacity-50"
+          data-logout
+        >
+          {copy.logout}
+        </button>
+      </div>
+
+      <p class="mt-4 text-xs opacity-70">{copy.footnote}</p>
+    </div>
+  </Section>
+</PageLayout>
+
+<script>
+  import {
+    authErrorMessage,
+    claimInvite,
+    clearStoredToken,
+    fetchSession,
+    isSessionInvalid,
+    isValidEmail,
+    isValidOtpCode,
+    logout,
+    readStoredToken,
+    sendOtp,
+    storeToken,
+    verifyOtp,
+    type AuthMode,
+  } from '@/lib/auth/client';
+  import type { Locale } from '@/i18n/locales';
+
+  function must<T extends Element>(element: T | null, name: string): T {
+    if (!element) throw new Error(`认证页缺少元素：${name}`);
+    return element;
+  }
+
+  const root = document.querySelector<HTMLElement>('[data-auth-root]');
+
+  if (root) {
+    const container = root;
+    const locale: Locale = container.dataset.locale === 'en' ? 'en' : 'zh';
+    const msg = (key: string): string => container.dataset[key] ?? '';
+
+    const form = must(container.querySelector<HTMLFormElement>('[data-form]'), 'form');
+    const tabs = must(container.querySelector<HTMLElement>('[data-tabs]'), 'tabs');
+    const emailInput = must(container.querySelector<HTMLInputElement>('[data-email]'), 'email');
+    const inviteField = must(container.querySelector<HTMLElement>('[data-invite-field]'), 'invite-field');
+    const inviteInput = must(container.querySelector<HTMLInputElement>('[data-invite]'), 'invite');
+    const codeStep = must(container.querySelector<HTMLElement>('[data-code-step]'), 'code-step');
+    const codeInput = must(container.querySelector<HTMLInputElement>('[data-code]'), 'code');
+    const sendButton = must(container.querySelector<HTMLButtonElement>('[data-send]'), 'send');
+    const verifyButton = must(container.querySelector<HTMLButtonElement>('[data-verify]'), 'verify');
+    const signedInBlock = must(container.querySelector<HTMLElement>('[data-signed-in]'), 'signed-in');
+    const emailDisplay = must(container.querySelector<HTMLElement>('[data-email-display]'), 'email-display');
+    const logoutButton = must(container.querySelector<HTMLButtonElement>('[data-logout]'), 'logout');
+    const statusLine = must(container.querySelector<HTMLElement>('[data-status]'), 'status');
+    const errorLine = must(container.querySelector<HTMLElement>('[data-error]'), 'error');
+    const modeButtons = Array.from(container.querySelectorAll<HTMLButtonElement>('[data-mode]'));
+
+    let mode: AuthMode = 'login';
+    let busy = false;
+
+    function setStatus(text: string): void {
+      statusLine.textContent = text;
+    }
+
+    function setError(text: string): void {
+      if (text === '') {
+        errorLine.textContent = '';
+        errorLine.hidden = true;
+        return;
+      }
+      errorLine.textContent = text;
+      errorLine.hidden = false;
+    }
+
+    /** 请求进行中禁用所有提交入口：快速双击不会产生第二次请求 */
+    function setBusy(next: boolean): void {
+      busy = next;
+      sendButton.disabled = next;
+      verifyButton.disabled = next;
+      logoutButton.disabled = next;
+      container.setAttribute('aria-busy', next ? 'true' : 'false');    }
+
+    function setSignedIn(email: string): void {
+      emailDisplay.textContent = email;
+      form.hidden = true;
+      tabs.hidden = true;
+      signedInBlock.hidden = false;
+    }
+
+    function setSignedOut(): void {
+      emailDisplay.textContent = '';
+      form.hidden = false;
+      tabs.hidden = false;
+      signedInBlock.hidden = true;
+      codeStep.hidden = true;
+      codeInput.value = '';
+    }
+
+    function setMode(next: AuthMode): void {
+      mode = next;
+      for (const button of modeButtons) {
+        button.setAttribute('aria-selected', button.dataset.mode === next ? 'true' : 'false');
+      }
+      inviteField.hidden = next !== 'register';
+      sendButton.textContent =
+        next === 'register'
+          ? (sendButton.dataset.labelRegister ?? '')
+          : (sendButton.dataset.labelLogin ?? '');
+      codeStep.hidden = true;
+      codeInput.value = '';
+      setError('');
+    }
+
+    function showCodeStep(): void {
+      codeStep.hidden = false;
+      codeInput.focus();
+    }
+
+    for (const button of modeButtons) {
+      button.addEventListener('click', () => {
+        if (busy) return;
+        const next = button.dataset.mode === 'register' ? 'register' : 'login';
+        if (next !== mode) setMode(next);
+      });
+    }
+
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      if (busy) return;
+
+      const email = emailInput.value.trim();
+      if (!isValidEmail(email)) {
+        setError(msg('msgEmailinvalid'));
+        return;
+      }
+
+      setError('');
+      setBusy(true);
+      try {
+        if (mode === 'register') {
+          const inviteCode = inviteInput.value.trim();
+          if (inviteCode === '') {
+            setError(msg('msgInviterequired'));
+            return;
+          }
+          // 顺序固定：邀请码校验通过（200）才发码；失败停在原地，不再调用 otp/send
+          await claimInvite(email, inviteCode);
+        }
+        await sendOtp(email, mode);
+        setStatus(msg('msgSent'));
+        showCodeStep();
+      } catch (error) {
+        setError(authErrorMessage(locale, error));
+      } finally {
+        setBusy(false);
+      }
+    });
+
+    verifyButton.addEventListener('click', async () => {
+      if (busy) return;
+
+      const email = emailInput.value.trim();
+      if (!isValidEmail(email)) {
+        setError(msg('msgEmailinvalid'));
+        return;
+      }
+      const code = codeInput.value.trim();
+      if (!isValidOtpCode(code)) {
+        setError(msg('msgCodeinvalid'));
+        return;
+      }
+
+      setError('');
+      setBusy(true);
+      try {
+        const result = await verifyOtp(email, code);
+        storeToken(result.token);
+        setSignedIn(result.user.email);
+        setStatus(msg('msgSignedin'));
+      } catch (error) {
+        setError(authErrorMessage(locale, error));
+      } finally {
+        setBusy(false);
+      }
+    });
+
+    logoutButton.addEventListener('click', async () => {
+      if (busy) return;
+
+      const token = readStoredToken();
+      setError('');
+      setBusy(true);
+      try {
+        if (token) await logout(token);
+        clearStoredToken();
+        setSignedOut();
+        setStatus(msg('msgSignedout'));
+      } catch (error) {
+        if (isSessionInvalid(error)) {
+          // 服务端已经不认这个 token：本地照样清掉
+          clearStoredToken();
+          setSignedOut();
+          setStatus(msg('msgSignedout'));
+        } else {
+          // 网络/超时/服务端故障：保留 token，允许重试
+          setError(authErrorMessage(locale, error));
+        }
+      } finally {
+        setBusy(false);
+      }
+    });
+
+    async function restoreSession(): Promise<void> {
+      const token = readStoredToken();
+      if (!token) return;
+
+      setStatus(msg('msgChecking'));
+      try {
+        const result = await fetchSession(token);
+        setSignedIn(result.user.email);
+        setStatus(msg('msgRestored'));
+      } catch (error) {
+        if (isSessionInvalid(error)) {
+          clearStoredToken();
+          setStatus('');
+          return;
+        }
+        // 网络/超时/5xx 等无法判定 token 死活的情况：不误删，只提示
+        setError(authErrorMessage(locale, error));
+      }
+    }
+
+    setMode('login');
+    void restoreSession();
+  }
+</script>

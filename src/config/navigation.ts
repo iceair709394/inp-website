@@ -22,6 +22,7 @@ export const PRIMARY_NAV: NavItem[] = [
   { labelKey: 'nav.technology', path: '/technology' },
   { labelKey: 'nav.documentation', path: '/documentation' },
   { labelKey: 'nav.about', path: '/about' },
+  { labelKey: 'nav.signIn', path: '/auth' },
 ];
 
 /** 页脚比主导航多一个 Contact（页脚链接清单） */

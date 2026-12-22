@@ -42,6 +42,58 @@ function isRetryable(error: AppError): boolean {
   return false;
 }
 
+interface ServerErrorBody {
+  code?: unknown;
+  message?: unknown;
+}
+
+/**
+ * 非 2xx 时尽量保留服务端错误码。
+ *
+ * 后端约定失败体为 `{ ok: false, code, message }`；能解析出字符串 code/message 就带进 AppError，
+ * 解析失败（空体、非 JSON、字段缺失）一律回退 `HTTP_<status>`，保持原有错误形态不变。
+ * 注意：响应体只在这里读一次，成功路径不受影响。
+ */
+async function readHttpError(response: Response, method: string, path: string): Promise<AppError> {
+  const fallbackMessage = `请求失败：${method} ${path} → ${response.status}`;
+  const fallbackCode = `HTTP_${response.status}`;
+  const fallback = () =>
+    new AppError({
+      kind: 'http',
+      status: response.status,
+      message: fallbackMessage,
+      code: fallbackCode,
+    });
+
+  let text: string;
+  try {
+    text = await response.text();
+  } catch {
+    return fallback();
+  }
+
+  const trimmed = text.trim();
+  if (trimmed === '') return fallback();
+
+  let body: ServerErrorBody;
+  try {
+    const parsed: unknown = JSON.parse(trimmed);
+    if (parsed === null || typeof parsed !== 'object') return fallback();
+    body = parsed as ServerErrorBody;
+  } catch {
+    return fallback();
+  }
+
+  const code =
+    typeof body.code === 'string' && body.code.trim() !== '' ? body.code.trim() : fallbackCode;
+  const message =
+    typeof body.message === 'string' && body.message.trim() !== ''
+      ? body.message.trim()
+      : fallbackMessage;
+
+  return new AppError({ kind: 'http', status: response.status, message, code });
+}
+
 async function once<T>(path: string, options: RequestOptions): Promise<T> {
   const {
     method = 'GET',
@@ -71,12 +123,7 @@ async function once<T>(path: string, options: RequestOptions): Promise<T> {
     });
 
     if (!response.ok) {
-      throw new AppError({
-        kind: 'http',
-        status: response.status,
-        message: `请求失败：${method} ${path} → ${response.status}`,
-        code: `HTTP_${response.status}`,
-      });
+      throw await readHttpError(response, method, path);
     }
 
     if (response.status === 204) return undefined as T;

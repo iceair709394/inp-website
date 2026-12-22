@@ -17,6 +17,7 @@ export const UI = {
   'nav.about': { en: 'About', zh: '关于' },
   'nav.contact': { en: 'Contact', zh: '联系' },
   'nav.download': { en: 'Download', zh: '下载' },
+  'nav.signIn': { en: 'Sign in', zh: '登录' },
 
   'nav.privacy': { en: 'Privacy Policy', zh: '隐私政策' },
   'nav.terms': { en: 'Terms of Service', zh: '服务条款' },
