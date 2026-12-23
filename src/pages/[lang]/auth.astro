@@ -6,7 +6,8 @@
  *   页面只负责结构与交互，接口调用全部在 src/lib/auth/client.ts（内部走 requestJson）；
  *   API 地址只在 src/config/auth.ts 出现一次（默认生产，可用 PUBLIC_AUTH_API_BASE 覆盖）。
  *
- * 边界（本页不做）：邮箱密码登录、第三方登录、找回密码、改邮箱、设备管理。
+ * 边界（本页不做）：邮箱密码登录、第三方登录、找回密码。
+ * 已登录后提供账号管理：设备会话（列表/退出单台/退出其他全部）、修改邮箱（两步验证码）、注销账号（两步验证码）。
  * token 只进 localStorage 与 Authorization 头；不写 URL、不打日志、不渲染成可见文字。
  */
 import PageLayout from '@/layouts/PageLayout.astro';
@@ -52,6 +53,47 @@ const COPY = {
     msgEmailInvalid: '请输入合法邮箱地址。',
     msgInviteRequired: '请输入邀请码。',
     msgCodeInvalid: '请输入 6 位数字验证码。',
+    // —— 账号管理：设备会话 ——
+    sessionsHeading: '设备会话',
+    sessionsHint: '当前设备会保留；退出其他设备后，对方需要重新登录。',
+    sessionsRefresh: '刷新列表',
+    sessionsLoading: '正在加载设备列表…',
+    sessionsEmpty: '暂无有效登录设备。',
+    sessionCurrent: '当前设备',
+    sessionIdLabel: '会话 ID',
+    sessionCreatedLabel: '创建',
+    sessionExpiresLabel: '到期',
+    sessionUaLabel: '设备',
+    revokeThis: '退出此设备',
+    revokeOthers: '退出其他所有设备',
+    revokeOthersConfirm: '确定退出除当前设备外的所有设备吗？当前设备会保留。',
+    msgRevokedOne: '已退出该设备。',
+    msgRevokedGone: '该设备会话已不存在，列表已刷新。',
+    msgRevokedOthers: '已退出 {n} 台其他设备，当前设备保留。',
+    msgSessionExpired: '登录已失效，请重新登录。',
+    // —— 账号管理：修改邮箱 ——
+    emailChangeHeading: '修改邮箱',
+    emailChangeHint: '修改成功后旧邮箱不能再登录，其他设备需要重新登录。',
+    newEmailLabel: '新邮箱',
+    newEmailPlaceholder: 'new@example.com',
+    sendEmailCodes: '发送验证码',
+    msgEmailCodeSent: '验证码已发送到当前邮箱和新邮箱，5 分钟内有效。',
+    oldCodeLabel: '原邮箱验证码',
+    newCodeLabel: '新邮箱验证码',
+    confirmEmailChange: '确认修改邮箱',
+    msgEmailCodesInvalid: '请输入两个 6 位数字验证码。',
+    msgEmailChanged: '邮箱已修改。旧邮箱不能再登录，其他设备需要重新登录。',
+    msgSameEmail: '新邮箱不能与当前邮箱相同。',
+    // —— 账号管理：注销账号 ——
+    dangerHeading: '危险操作',
+    dangerWarning: '注销后账号与数据不可恢复，所有设备会被退出。',
+    deleteStart: '注销账号',
+    deleteConfirmFirst: '确定要注销账号吗？账号与数据不可恢复，所有设备会被退出。',
+    deleteConfirmSecond: '再次确认：立即注销账号且不可恢复？',
+    msgDeleteCodeSent: '验证码已发送到当前邮箱，5 分钟内有效。',
+    deleteCodeLabel: '注销验证码',
+    deleteConfirm: '确认注销',
+    msgAccountDeleted: '账号已注销。',
   },
   en: {
     pageTitle: 'Sign in / Register',
@@ -84,6 +126,47 @@ const COPY = {
     msgEmailInvalid: 'Enter a valid email address.',
     msgInviteRequired: 'Enter your invite code.',
     msgCodeInvalid: 'Enter the 6-digit code.',
+    // —— Account: devices & sessions ——
+    sessionsHeading: 'Devices & sessions',
+    sessionsHint: 'This device stays signed in. Other devices will need to sign in again after you sign them out.',
+    sessionsRefresh: 'Refresh list',
+    sessionsLoading: 'Loading your devices…',
+    sessionsEmpty: 'No active sessions.',
+    sessionCurrent: 'This device',
+    sessionIdLabel: 'Session ID',
+    sessionCreatedLabel: 'Created',
+    sessionExpiresLabel: 'Expires',
+    sessionUaLabel: 'Device',
+    revokeThis: 'Sign out this device',
+    revokeOthers: 'Sign out all other devices',
+    revokeOthersConfirm: 'Sign out all devices except this one? This device will stay signed in.',
+    msgRevokedOne: 'That device has been signed out.',
+    msgRevokedGone: 'That device session no longer exists. The list has been refreshed.',
+    msgRevokedOthers: 'Signed out {n} other device(s). This device stays signed in.',
+    msgSessionExpired: 'Your session is no longer valid. Please sign in again.',
+    // —— Account: change email ——
+    emailChangeHeading: 'Change email',
+    emailChangeHint: 'After the change, your old email can no longer sign in and other devices will need to sign in again.',
+    newEmailLabel: 'New email',
+    newEmailPlaceholder: 'new@example.com',
+    sendEmailCodes: 'Send codes',
+    msgEmailCodeSent: 'Codes sent to your current email and the new email. They are valid for 5 minutes.',
+    oldCodeLabel: 'Code from current email',
+    newCodeLabel: 'Code from new email',
+    confirmEmailChange: 'Confirm email change',
+    msgEmailCodesInvalid: 'Enter both 6-digit codes.',
+    msgEmailChanged: 'Email changed. Your old email can no longer sign in, and other devices must sign in again.',
+    msgSameEmail: 'The new email must be different from your current email.',
+    // —— Account: delete account ——
+    dangerHeading: 'Danger zone',
+    dangerWarning: 'Deleting your account cannot be undone, and all devices will be signed out.',
+    deleteStart: 'Delete account',
+    deleteConfirmFirst: 'Delete your account? This cannot be undone and all devices will be signed out.',
+    deleteConfirmSecond: 'Confirm again: permanently delete your account now?',
+    msgDeleteCodeSent: 'A code has been sent to your current email. It is valid for 5 minutes.',
+    deleteCodeLabel: 'Deletion code',
+    deleteConfirm: 'Confirm deletion',
+    msgAccountDeleted: 'Your account has been deleted.',
   },
 } as const;
 
@@ -109,6 +192,29 @@ const title = `${copy.pageTitle} — ${brand.name}`;
       data-msg-emailinvalid={copy.msgEmailInvalid}
       data-msg-inviterequired={copy.msgInviteRequired}
       data-msg-codeinvalid={copy.msgCodeInvalid}
+      data-msg-sessions-empty={copy.sessionsEmpty}
+      data-msg-sessions-loading={copy.sessionsLoading}
+      data-msg-sessions-refresh={copy.sessionsRefresh}
+      data-msg-session-current={copy.sessionCurrent}
+      data-msg-session-id-label={copy.sessionIdLabel}
+      data-msg-session-created-label={copy.sessionCreatedLabel}
+      data-msg-session-expires-label={copy.sessionExpiresLabel}
+      data-msg-session-ua-label={copy.sessionUaLabel}
+      data-msg-revoke-this={copy.revokeThis}
+      data-msg-revoke-others={copy.revokeOthers}
+      data-msg-revoke-others-confirm={copy.revokeOthersConfirm}
+      data-msg-revoked-one={copy.msgRevokedOne}
+      data-msg-revoked-gone={copy.msgRevokedGone}
+      data-msg-revoked-others={copy.msgRevokedOthers}
+      data-msg-session-expired={copy.msgSessionExpired}
+      data-msg-email-code-sent={copy.msgEmailCodeSent}
+      data-msg-email-codes-invalid={copy.msgEmailCodesInvalid}
+      data-msg-email-changed={copy.msgEmailChanged}
+      data-msg-same-email={copy.msgSameEmail}
+      data-msg-delete-code-sent={copy.msgDeleteCodeSent}
+      data-msg-delete-confirm-first={copy.deleteConfirmFirst}
+      data-msg-delete-confirm-second={copy.deleteConfirmSecond}
+      data-msg-account-deleted={copy.msgAccountDeleted}
     >
       <div class="flex gap-2 text-sm" role="tablist" aria-label={copy.tablistLabel} data-tabs>
         <button
@@ -212,6 +318,131 @@ const title = `${copy.pageTitle} — ${brand.name}`;
         </button>
       </div>
 
+      <!-- 账号管理（已登录可见）：设备会话 / 修改邮箱 / 注销账号 -->
+      <div class="mt-6 space-y-6 border-t pt-5" data-account-panel hidden>
+        <section class="space-y-3" aria-labelledby="account-sessions-heading">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h2 id="account-sessions-heading" class="text-base font-semibold">{copy.sessionsHeading}</h2>
+            <button
+              type="button"
+              class="border px-2.5 py-1 text-xs font-semibold disabled:opacity-50"
+              data-sessions-refresh
+            >
+              {copy.sessionsRefresh}
+            </button>
+          </div>
+          <p class="text-xs opacity-70">{copy.sessionsHint}</p>
+          <p class="text-sm" role="status" aria-live="polite" data-sessions-status></p>
+          <p class="text-sm font-semibold" role="alert" data-sessions-error hidden></p>
+          <ul class="space-y-2" data-sessions-list></ul>
+          <button
+            type="button"
+            class="w-full border px-3 py-2 text-sm font-semibold disabled:opacity-50"
+            data-revoke-others
+          >
+            {copy.revokeOthers}
+          </button>
+        </section>
+
+        <section class="space-y-3 border-t pt-5" aria-labelledby="account-email-heading">
+          <h2 id="account-email-heading" class="text-base font-semibold">{copy.emailChangeHeading}</h2>
+          <p class="text-xs opacity-70">{copy.emailChangeHint}</p>
+          <div>
+            <label class="block text-sm font-semibold" for="account-new-email">{copy.newEmailLabel}</label>
+            <input
+              id="account-new-email"
+              name="new_email"
+              type="email"
+              autocomplete="email"
+              class="mt-1 w-full border px-3 py-2 text-sm"
+              placeholder={copy.newEmailPlaceholder}
+              data-new-email
+            />
+          </div>
+          <button
+            type="button"
+            class="w-full border px-3 py-2 text-sm font-semibold disabled:opacity-50"
+            data-send-email-codes
+          >
+            {copy.sendEmailCodes}
+          </button>
+          <div class="space-y-3 border-t pt-3" data-email-code-step hidden>
+            <div>
+              <label class="block text-sm font-semibold" for="account-old-code">{copy.oldCodeLabel}</label>
+              <input
+                id="account-old-code"
+                name="old_code"
+                type="text"
+                inputmode="numeric"
+                maxlength="6"
+                autocomplete="off"
+                class="mt-1 w-full border px-3 py-2 text-sm"
+                data-old-code
+              />
+            </div>
+            <div>
+              <label class="block text-sm font-semibold" for="account-new-code">{copy.newCodeLabel}</label>
+              <input
+                id="account-new-code"
+                name="new_code"
+                type="text"
+                inputmode="numeric"
+                maxlength="6"
+                autocomplete="off"
+                class="mt-1 w-full border px-3 py-2 text-sm"
+                data-new-code
+              />
+            </div>
+            <button
+              type="button"
+              class="w-full border px-3 py-2 text-sm font-semibold disabled:opacity-50"
+              data-confirm-email-change
+            >
+              {copy.confirmEmailChange}
+            </button>
+          </div>
+          <p class="text-sm" role="status" aria-live="polite" data-email-status></p>
+          <p class="text-sm font-semibold" role="alert" data-email-error hidden></p>
+        </section>
+
+        <section class="space-y-3 border border-red-700/60 p-4" aria-labelledby="account-danger-heading">
+          <h2 id="account-danger-heading" class="text-base font-semibold">{copy.dangerHeading}</h2>
+          <p class="text-sm">{copy.dangerWarning}</p>
+          <button
+            type="button"
+            class="w-full border px-3 py-2 text-sm font-semibold disabled:opacity-50"
+            data-delete-start
+          >
+            {copy.deleteStart}
+          </button>
+          <div class="space-y-3" data-delete-step hidden>
+            <p class="text-xs opacity-70">{copy.msgDeleteCodeSent}</p>
+            <div>
+              <label class="block text-sm font-semibold" for="account-delete-code">{copy.deleteCodeLabel}</label>
+              <input
+                id="account-delete-code"
+                name="delete_code"
+                type="text"
+                inputmode="numeric"
+                maxlength="6"
+                autocomplete="off"
+                class="mt-1 w-full border px-3 py-2 text-sm"
+                data-delete-code
+              />
+            </div>
+            <button
+              type="button"
+              class="w-full border px-3 py-2 text-sm font-semibold disabled:opacity-50"
+              data-delete-confirm
+            >
+              {copy.deleteConfirm}
+            </button>
+          </div>
+          <p class="text-sm" role="status" aria-live="polite" data-delete-status></p>
+          <p class="text-sm font-semibold" role="alert" data-delete-error hidden></p>
+        </section>
+      </div>
+
       <p class="mt-4 text-xs opacity-70">{copy.footnote}</p>
     </div>
   </Section>
@@ -222,15 +453,25 @@ const title = `${copy.pageTitle} — ${brand.name}`;
     authErrorMessage,
     claimInvite,
     clearStoredToken,
+    confirmAccountDelete,
+    confirmEmailChange,
     fetchSession,
+    isInvalidSessionError,
     isSessionInvalid,
+    isSessionNotFoundError,
     isValidEmail,
     isValidOtpCode,
+    listAccountSessions,
     logout,
     readStoredToken,
+    revokeOtherSessions,
+    revokeSession,
+    sendAccountDeleteCode,
+    sendEmailChangeCode,
     sendOtp,
     storeToken,
     verifyOtp,
+    type AccountSession,
     type AuthMode,
   } from '@/lib/auth/client';
   import type { Locale } from '@/i18n/locales';
@@ -263,6 +504,28 @@ const title = `${copy.pageTitle} — ${brand.name}`;
     const errorLine = must(container.querySelector<HTMLElement>('[data-error]'), 'error');
     const modeButtons = Array.from(container.querySelectorAll<HTMLButtonElement>('[data-mode]'));
 
+    // 账号管理区（已登录可见）
+    const accountPanel = must(container.querySelector<HTMLElement>('[data-account-panel]'), 'account-panel');
+    const sessionsRefreshButton = must(container.querySelector<HTMLButtonElement>('[data-sessions-refresh]'), 'sessions-refresh');
+    const sessionsStatus = must(container.querySelector<HTMLElement>('[data-sessions-status]'), 'sessions-status');
+    const sessionsError = must(container.querySelector<HTMLElement>('[data-sessions-error]'), 'sessions-error');
+    const sessionsList = must(container.querySelector<HTMLUListElement>('[data-sessions-list]'), 'sessions-list');
+    const revokeOthersButton = must(container.querySelector<HTMLButtonElement>('[data-revoke-others]'), 'revoke-others');
+    const newEmailInput = must(container.querySelector<HTMLInputElement>('[data-new-email]'), 'new-email');
+    const sendEmailCodesButton = must(container.querySelector<HTMLButtonElement>('[data-send-email-codes]'), 'send-email-codes');
+    const emailCodeStep = must(container.querySelector<HTMLElement>('[data-email-code-step]'), 'email-code-step');
+    const oldCodeInput = must(container.querySelector<HTMLInputElement>('[data-old-code]'), 'old-code');
+    const newCodeInput = must(container.querySelector<HTMLInputElement>('[data-new-code]'), 'new-code');
+    const confirmEmailChangeButton = must(container.querySelector<HTMLButtonElement>('[data-confirm-email-change]'), 'confirm-email-change');
+    const emailStatus = must(container.querySelector<HTMLElement>('[data-email-status]'), 'email-status');
+    const emailError = must(container.querySelector<HTMLElement>('[data-email-error]'), 'email-error');
+    const deleteStartButton = must(container.querySelector<HTMLButtonElement>('[data-delete-start]'), 'delete-start');
+    const deleteStep = must(container.querySelector<HTMLElement>('[data-delete-step]'), 'delete-step');
+    const deleteCodeInput = must(container.querySelector<HTMLInputElement>('[data-delete-code]'), 'delete-code');
+    const deleteConfirmButton = must(container.querySelector<HTMLButtonElement>('[data-delete-confirm]'), 'delete-confirm');
+    const deleteStatus = must(container.querySelector<HTMLElement>('[data-delete-status]'), 'delete-status');
+    const deleteError = must(container.querySelector<HTMLElement>('[data-delete-error]'), 'delete-error');
+
     let mode: AuthMode = 'login';
     let busy = false;
 
@@ -280,19 +543,59 @@ const title = `${copy.pageTitle} — ${brand.name}`;
       errorLine.hidden = false;
     }
 
+    /** 账号管理区内各小节的错误提示（只用 textContent） */
+    function setPanelError(target: HTMLElement, text: string): void {
+      if (text === '') {
+        target.textContent = '';
+        target.hidden = true;
+        return;
+      }
+      target.textContent = text;
+      target.hidden = false;
+    }
+
+    /** 账号管理接口出错时的统一处理：invalid_session 清 token 回未登录；其余映射成双语提示 */
+    function handleAccountError(error: unknown, target: HTMLElement): void {
+      if (isInvalidSessionError(error)) {
+        clearStoredToken();
+        setSignedOut();
+        setStatus('');
+        setError(msg('msgSessionExpired'));
+        return;
+      }
+      setPanelError(target, authErrorMessage(locale, error));
+    }
+
+    function formatTime(seconds: number): string {
+      if (!Number.isFinite(seconds) || seconds <= 0) return '—';
+      const date = new Date(seconds * 1000);
+      const pad = (value: number): string => String(value).padStart(2, '0');
+      return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
+    }
+
+    function truncateText(value: string, max: number): string {
+      return value.length > max ? `${value.slice(0, max)}…` : value;
+    }
+
     /** 请求进行中禁用所有提交入口：快速双击不会产生第二次请求 */
     function setBusy(next: boolean): void {
       busy = next;
-      sendButton.disabled = next;
-      verifyButton.disabled = next;
-      logoutButton.disabled = next;
-      container.setAttribute('aria-busy', next ? 'true' : 'false');    }
+      for (const button of Array.from(container.querySelectorAll<HTMLButtonElement>('button'))) {
+        button.disabled = next;
+      }
+      container.setAttribute('aria-busy', next ? 'true' : 'false');
+    }
 
     function setSignedIn(email: string): void {
       emailDisplay.textContent = email;
       form.hidden = true;
       tabs.hidden = true;
       signedInBlock.hidden = false;
+      accountPanel.hidden = false;
+      setPanelError(sessionsError, '');
+      setPanelError(emailError, '');
+      setPanelError(deleteError, '');
+      void loadSessions();
     }
 
     function setSignedOut(): void {
@@ -300,9 +603,243 @@ const title = `${copy.pageTitle} — ${brand.name}`;
       form.hidden = false;
       tabs.hidden = false;
       signedInBlock.hidden = true;
+      accountPanel.hidden = true;
       codeStep.hidden = true;
       codeInput.value = '';
+      // 清空账号管理区的状态与输入（不保留任何服务端数据或验证码）
+      sessionsList.replaceChildren();
+      sessionsStatus.textContent = '';
+      setPanelError(sessionsError, '');
+      emailCodeStep.hidden = true;
+      newEmailInput.value = '';
+      oldCodeInput.value = '';
+      newCodeInput.value = '';
+      emailStatus.textContent = '';
+      setPanelError(emailError, '');
+      deleteStep.hidden = true;
+      deleteCodeInput.value = '';
+      deleteStatus.textContent = '';
+      setPanelError(deleteError, '');
     }
+
+    /** 会话列表只通过 DOM API + textContent 渲染服务端字段（UA / 会话 ID 均按纯文本处理） */
+    function renderSessions(sessions: AccountSession[]): void {
+      sessionsList.replaceChildren();
+      if (sessions.length === 0) {
+        sessionsStatus.textContent = msg('msgSessionsEmpty');
+        return;
+      }
+      sessionsStatus.textContent = '';
+      for (const session of sessions) {
+        const item = document.createElement('li');
+        item.className = 'min-w-0 space-y-1 border p-3 text-sm';
+
+        const head = document.createElement('div');
+        head.className = 'flex flex-wrap items-center gap-2';
+        const idText = document.createElement('span');
+        idText.className = 'min-w-0 break-all font-mono text-xs';
+        const shortId = session.id.length > 12 ? `${session.id.slice(0, 12)}…` : session.id;
+        idText.textContent = `${msg('msgSessionIdLabel')}: ${shortId}`;
+        head.appendChild(idText);
+        if (session.current) {
+          const badge = document.createElement('span');
+          badge.className = 'border px-1.5 py-0.5 text-xs font-semibold';
+          badge.textContent = msg('msgSessionCurrent');
+          head.appendChild(badge);
+        }
+        item.appendChild(head);
+
+        const times = document.createElement('div');
+        times.className = 'break-words text-xs opacity-80';
+        times.textContent = `${msg('msgSessionCreatedLabel')}: ${formatTime(session.created_at)} · ${msg('msgSessionExpiresLabel')}: ${formatTime(session.expires_at)}`;
+        item.appendChild(times);
+
+        const ua = document.createElement('div');
+        ua.className = 'break-words text-xs opacity-80';
+        const uaText = session.user_agent ? truncateText(session.user_agent, 80) : '—';
+        ua.textContent = `${msg('msgSessionUaLabel')}: ${uaText}`;
+        item.appendChild(ua);
+
+        // 当前设备行不提供单条退出入口（退出当前设备走上方“退出登录”）
+        if (!session.current) {
+          const revokeButton = document.createElement('button');
+          revokeButton.type = 'button';
+          revokeButton.className = 'w-full border px-3 py-1.5 text-xs font-semibold disabled:opacity-50';
+          revokeButton.textContent = msg('msgRevokeThis');
+          revokeButton.dataset.sessionId = session.id;
+          revokeButton.addEventListener('click', () => {
+            void revokeOneSession(session.id);
+          });
+          item.appendChild(revokeButton);
+        }
+        sessionsList.appendChild(item);
+      }
+    }
+
+    async function loadSessions(): Promise<void> {
+      const token = readStoredToken();
+      if (!token) return;
+      setPanelError(sessionsError, '');
+      sessionsStatus.textContent = msg('msgSessionsLoading');
+      try {
+        const result = await listAccountSessions(token);
+        renderSessions(Array.isArray(result.sessions) ? result.sessions : []);
+      } catch (error) {
+        sessionsStatus.textContent = '';
+        sessionsList.replaceChildren();
+        handleAccountError(error, sessionsError);
+      }
+    }
+
+    async function revokeOneSession(sessionId: string): Promise<void> {
+      if (busy) return;
+      const token = readStoredToken();
+      if (!token) return;
+      setPanelError(sessionsError, '');
+      setBusy(true);
+      try {
+        await revokeSession(token, sessionId);
+        await loadSessions();
+        sessionsStatus.textContent = msg('msgRevokedOne');
+      } catch (error) {
+        if (isSessionNotFoundError(error)) {
+          await loadSessions();
+          sessionsStatus.textContent = msg('msgRevokedGone');
+        } else {
+          handleAccountError(error, sessionsError);
+        }
+      } finally {
+        setBusy(false);
+      }
+    }
+
+    sessionsRefreshButton.addEventListener('click', () => {
+      if (busy) return;
+      void loadSessions();
+    });
+
+    revokeOthersButton.addEventListener('click', async () => {
+      if (busy) return;
+      if (!window.confirm(msg('msgRevokeOthersConfirm'))) return;
+      const token = readStoredToken();
+      if (!token) return;
+      setPanelError(sessionsError, '');
+      setBusy(true);
+      try {
+        const result = await revokeOtherSessions(token);
+        await loadSessions();
+        sessionsStatus.textContent = msg('msgRevokedOthers').replace('{n}', String(result.revoked ?? 0));
+      } catch (error) {
+        handleAccountError(error, sessionsError);
+      } finally {
+        setBusy(false);
+      }
+    });
+
+    sendEmailCodesButton.addEventListener('click', async () => {
+      if (busy) return;
+      const token = readStoredToken();
+      if (!token) return;
+      const raw = newEmailInput.value.trim();
+      const newEmail = raw.toLowerCase();
+      setPanelError(emailError, '');
+      if (!isValidEmail(raw)) {
+        setPanelError(emailError, msg('msgEmailinvalid'));
+        return;
+      }
+      if (newEmail === (emailDisplay.textContent ?? '').trim().toLowerCase()) {
+        setPanelError(emailError, msg('msgSameEmail'));
+        return;
+      }
+      emailStatus.textContent = '';
+      setBusy(true);
+      try {
+        await sendEmailChangeCode(token, newEmail);
+        emailCodeStep.hidden = false;
+        oldCodeInput.value = '';
+        newCodeInput.value = '';
+        emailStatus.textContent = msg('msgEmailCodeSent');
+        oldCodeInput.focus();
+      } catch (error) {
+        handleAccountError(error, emailError);
+      } finally {
+        setBusy(false);
+      }
+    });
+
+    confirmEmailChangeButton.addEventListener('click', async () => {
+      if (busy) return;
+      const token = readStoredToken();
+      if (!token) return;
+      const oldCode = oldCodeInput.value.trim();
+      const newCode = newCodeInput.value.trim();
+      setPanelError(emailError, '');
+      if (!isValidOtpCode(oldCode) || !isValidOtpCode(newCode)) {
+        setPanelError(emailError, msg('msgEmailCodesInvalid'));
+        return;
+      }
+      setBusy(true);
+      try {
+        await confirmEmailChange(token, oldCode, newCode);
+        emailDisplay.textContent = newEmailInput.value.trim().toLowerCase();
+        emailInput.value = '';
+        newEmailInput.value = '';
+        oldCodeInput.value = '';
+        newCodeInput.value = '';
+        emailCodeStep.hidden = true;
+        emailStatus.textContent = msg('msgEmailChanged');
+        await loadSessions();
+      } catch (error) {
+        handleAccountError(error, emailError);
+      } finally {
+        setBusy(false);
+      }
+    });
+
+    deleteStartButton.addEventListener('click', async () => {
+      if (busy) return;
+      if (!window.confirm(msg('msgDeleteConfirmFirst'))) return;
+      const token = readStoredToken();
+      if (!token) return;
+      setPanelError(deleteError, '');
+      setBusy(true);
+      try {
+        await sendAccountDeleteCode(token);
+        deleteStep.hidden = false;
+        deleteCodeInput.value = '';
+        deleteStatus.textContent = msg('msgDeleteCodeSent');
+        deleteCodeInput.focus();
+      } catch (error) {
+        handleAccountError(error, deleteError);
+      } finally {
+        setBusy(false);
+      }
+    });
+
+    deleteConfirmButton.addEventListener('click', async () => {
+      if (busy) return;
+      const token = readStoredToken();
+      if (!token) return;
+      const code = deleteCodeInput.value.trim();
+      setPanelError(deleteError, '');
+      if (!isValidOtpCode(code)) {
+        setPanelError(deleteError, msg('msgCodeinvalid'));
+        return;
+      }
+      if (!window.confirm(msg('msgDeleteConfirmSecond'))) return;
+      setBusy(true);
+      try {
+        await confirmAccountDelete(token, code);
+        clearStoredToken();
+        setSignedOut();
+        setError('');
+        setStatus(msg('msgAccountDeleted'));
+      } catch (error) {
+        handleAccountError(error, deleteError);
+      } finally {
+        setBusy(false);
+      }
+    });
 
     function setMode(next: AuthMode): void {
       mode = next;

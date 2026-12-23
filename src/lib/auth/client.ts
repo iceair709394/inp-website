@@ -42,6 +42,31 @@ export interface OkResult {
   ok: true;
 }
 
+export interface AccountSession {
+  id: string;
+  created_at: number;
+  expires_at: number;
+  current: boolean;
+  user_agent: string;
+}
+
+export interface SessionsResult {
+  ok: true;
+  sessions: AccountSession[];
+}
+
+export interface RevokeResult extends OkResult {
+  revoked?: number;
+}
+
+export interface EmailChangeConfirmResult extends OkResult {
+  changed?: boolean;
+}
+
+export interface AccountDeleteConfirmResult extends OkResult {
+  deleted?: boolean;
+}
+
 type Bilingual = Record<Locale, string>;
 
 /** 后端错误码 → 可读文案（覆盖工单 §二.6 的 12 个码 + 服务端兜底码） */
@@ -85,6 +110,22 @@ const MESSAGES: Record<string, Bilingual> = {
   invalid_session: {
     zh: '登录已失效，请重新登录',
     en: 'Your session is no longer valid. Please sign in again.',
+  },
+  invalid_email: {
+    zh: '请输入合法的新邮箱地址',
+    en: 'Enter a valid new email address.',
+  },
+  same_email: {
+    zh: '新邮箱不能与当前邮箱相同',
+    en: 'The new email must be different from your current email.',
+  },
+  email_taken: {
+    zh: '该邮箱已被其他账号使用',
+    en: 'That email is already in use by another account.',
+  },
+  session_not_found: {
+    zh: '该设备会话已不存在，列表已刷新',
+    en: 'That device session no longer exists. The list has been refreshed.',
   },
   forbidden: {
     zh: '没有权限执行这个操作',
@@ -136,6 +177,19 @@ export function authErrorMessage(locale: Locale, error: unknown): string {
 /** 会话类错误：401 表示 token 不可用，需要清本地 token */
 export function isSessionInvalid(error: unknown): boolean {
   return isAppError(error) && error.kind === 'http' && error.status === 401;
+}
+
+/**
+ * 账号管理类接口的“会话失效”判定：只看后端错误码 invalid_session。
+ * 注意：验证码错误（invalid_code）同样返回 HTTP 401，不能按状态码一刀切清 token。
+ */
+export function isInvalidSessionError(error: unknown): boolean {
+  return isAppError(error) && error.kind === 'http' && error.code === 'invalid_session';
+}
+
+/** 撤销会话时目标已不存在（404 session_not_found） */
+export function isSessionNotFoundError(error: unknown): boolean {
+  return isAppError(error) && error.kind === 'http' && error.code === 'session_not_found';
 }
 
 /** 网络/超时类错误：此时不能判断 token 是否还有效，保留本地 token */
@@ -216,6 +270,81 @@ export function logout(token: string): Promise<OkResult & { revoked?: number }> 
   return requestJson<OkResult & { revoked?: number }>('/v1/auth/logout', {
     method: 'POST',
     headers: authHeaders(token),
+    baseUrl: AUTH_API_BASE,
+    timeoutMs: AUTH_TIMEOUT_MS,
+  });
+}
+
+/** 当前账号的全部有效登录设备会话（当前设备 current:true） */
+export function listAccountSessions(token: string): Promise<SessionsResult> {
+  return requestJson<SessionsResult>('/v1/auth/sessions', {
+    method: 'GET',
+    headers: authHeaders(token),
+    baseUrl: AUTH_API_BASE,
+    timeoutMs: AUTH_TIMEOUT_MS,
+  });
+}
+
+/** 退出指定的另一台设备会话 */
+export function revokeSession(token: string, sessionId: string): Promise<RevokeResult> {
+  return requestJson<RevokeResult>('/v1/auth/sessions/revoke', {
+    method: 'POST',
+    headers: authHeaders(token),
+    body: { session_id: sessionId },
+    baseUrl: AUTH_API_BASE,
+    timeoutMs: AUTH_TIMEOUT_MS,
+  });
+}
+
+/** 退出除当前设备外的所有会话（当前设备保留） */
+export function revokeOtherSessions(token: string): Promise<RevokeResult> {
+  return requestJson<RevokeResult>('/v1/auth/sessions/revoke', {
+    method: 'POST',
+    headers: authHeaders(token),
+    body: { all_except_current: true },
+    baseUrl: AUTH_API_BASE,
+    timeoutMs: AUTH_TIMEOUT_MS,
+  });
+}
+
+/** 改邮箱第一步：向当前邮箱与新邮箱各发 6 位验证码 */
+export function sendEmailChangeCode(token: string, newEmail: string): Promise<OkResult & { sent?: boolean }> {
+  return requestJson<OkResult & { sent?: boolean }>('/v1/auth/email/change/code', {
+    method: 'POST',
+    headers: authHeaders(token),
+    body: { new_email: newEmail.trim().toLowerCase() },
+    baseUrl: AUTH_API_BASE,
+    timeoutMs: AUTH_TIMEOUT_MS,
+  });
+}
+
+/** 改邮箱第二步：原邮箱码 + 新邮箱码同时正确才生效 */
+export function confirmEmailChange(token: string, oldCode: string, newCode: string): Promise<EmailChangeConfirmResult> {
+  return requestJson<EmailChangeConfirmResult>('/v1/auth/email/change/confirm', {
+    method: 'POST',
+    headers: authHeaders(token),
+    body: { old_code: oldCode.trim(), new_code: newCode.trim() },
+    baseUrl: AUTH_API_BASE,
+    timeoutMs: AUTH_TIMEOUT_MS,
+  });
+}
+
+/** 注销第一步：向当前邮箱发 6 位注销验证码（无请求体） */
+export function sendAccountDeleteCode(token: string): Promise<OkResult & { sent?: boolean }> {
+  return requestJson<OkResult & { sent?: boolean }>('/v1/auth/account/delete/code', {
+    method: 'POST',
+    headers: authHeaders(token),
+    baseUrl: AUTH_API_BASE,
+    timeoutMs: AUTH_TIMEOUT_MS,
+  });
+}
+
+/** 注销第二步：验证码正确后删除账号（不可恢复） */
+export function confirmAccountDelete(token: string, code: string): Promise<AccountDeleteConfirmResult> {
+  return requestJson<AccountDeleteConfirmResult>('/v1/auth/account/delete/confirm', {
+    method: 'POST',
+    headers: authHeaders(token),
+    body: { code: code.trim() },
     baseUrl: AUTH_API_BASE,
     timeoutMs: AUTH_TIMEOUT_MS,
   });
