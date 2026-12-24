@@ -9,8 +9,9 @@
  */
 
 import { AUTH_API_BASE, AUTH_TIMEOUT_MS, AUTH_TOKEN_KEY } from '@/config/auth';
+import { CLOUD_API_BASE, CLOUD_TIMEOUT_MS } from '@/config/cloud';
 import { requestJson } from '@/lib/http/client';
-import { isAppError } from '@/lib/http/errors';
+import { AppError, isAppError } from '@/lib/http/errors';
 import type { Locale } from '@/i18n/locales';
 
 export type AuthMode = 'login' | 'register';
@@ -66,6 +67,18 @@ export interface EmailChangeConfirmResult extends OkResult {
 export interface AccountDeleteConfirmResult extends OkResult {
   deleted?: boolean;
 }
+
+export interface SubscriptionInfo {
+  plan: { id: string; name: string; source: string } | null;
+  status: 'active' | 'expired' | 'used_up' | 'none';
+  started_ms: number;
+  expires_ms: number;
+  quota_tokens: number;
+  used_tokens: number;
+  remaining_tokens: number;
+}
+
+export type SubscriptionResult = { ok: true; info: SubscriptionInfo } | { ok: false; error: unknown };
 
 type Bilingual = Record<Locale, string>;
 
@@ -263,6 +276,60 @@ export function fetchSession(token: string): Promise<SessionResult> {
     baseUrl: AUTH_API_BASE,
     timeoutMs: AUTH_TIMEOUT_MS,
   });
+}
+
+function isSubscriptionInfo(value: unknown): value is SubscriptionInfo {
+  if (!value || typeof value !== 'object') return false;
+  const raw = value as Record<string, unknown>;
+  if (raw.ok === false) return false;
+  if (raw.status !== 'active' && raw.status !== 'expired' && raw.status !== 'used_up' && raw.status !== 'none') {
+    return false;
+  }
+  for (const key of ['started_ms', 'expires_ms', 'quota_tokens', 'used_tokens', 'remaining_tokens']) {
+    const numeric = raw[key];
+    if (typeof numeric !== 'number' || !Number.isFinite(numeric)) return false;
+  }
+  if (raw.plan === null) return true;
+  if (!raw.plan || typeof raw.plan !== 'object') return false;
+  const plan = raw.plan as Record<string, unknown>;
+  return typeof plan.id === 'string' && typeof plan.name === 'string' && typeof plan.source === 'string';
+}
+
+/**
+ * 取当前订阅 / 试用状态（业务 Worker，只读；首次调用由服务端懒开通试用）。
+ * 网络/超时/HTTP/字段不合法统一返回 `{ ok: false, error }`，401 保留 AppError 原样给页面按会话失效处理。
+ */
+export async function fetchSubscription(token: string): Promise<SubscriptionResult> {
+  try {
+    const raw = await requestJson<unknown>('/v1/subscription/me', {
+      method: 'GET',
+      headers: authHeaders(token),
+      baseUrl: CLOUD_API_BASE,
+      timeoutMs: CLOUD_TIMEOUT_MS,
+    });
+    if (!isSubscriptionInfo(raw)) {
+      return {
+        ok: false,
+        error: new AppError({
+          kind: 'parse',
+          message: '订阅接口返回字段缺失或不合法',
+          code: 'SUBSCRIPTION_INVALID',
+        }),
+      };
+    }
+    const info: SubscriptionInfo = {
+      plan: raw.plan ? { id: raw.plan.id, name: raw.plan.name, source: raw.plan.source } : null,
+      status: raw.status,
+      started_ms: raw.started_ms,
+      expires_ms: raw.expires_ms,
+      quota_tokens: raw.quota_tokens,
+      used_tokens: raw.used_tokens,
+      remaining_tokens: raw.remaining_tokens,
+    };
+    return { ok: true, info };
+  } catch (error) {
+    return { ok: false, error };
+  }
 }
 
 /** 退出登录（服务端删除会话，幂等） */

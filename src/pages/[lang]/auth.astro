@@ -94,6 +94,19 @@ const COPY = {
     deleteCodeLabel: '注销验证码',
     deleteConfirm: '确认注销',
     msgAccountDeleted: '账号已注销。',
+    // —— 订阅 / 试用 ——
+    subscriptionHeading: '订阅 / 试用',
+    subscriptionRetry: '重试',
+    subscriptionLoading: '正在加载订阅信息…',
+    subscriptionFailed: '订阅信息加载失败，请重试。',
+    subscriptionStatusActive: '试用中',
+    subscriptionStatusExpired: '已到期',
+    subscriptionStatusUsedUp: '额度已用完',
+    subscriptionStatusNone: '未开通试用',
+    subscriptionPlanPattern: '套餐：{plan}',
+    subscriptionExpiryPattern: '到期时间：{time}',
+    subscriptionUsagePattern: '已用 {used} · 剩余 {remaining} · 共 {total}',
+    subscriptionTrialName: '试用',
   },
   en: {
     pageTitle: 'Sign in / Register',
@@ -167,6 +180,19 @@ const COPY = {
     deleteCodeLabel: 'Deletion code',
     deleteConfirm: 'Confirm deletion',
     msgAccountDeleted: 'Your account has been deleted.',
+    // —— Subscription / trial ——
+    subscriptionHeading: 'Subscription / trial',
+    subscriptionRetry: 'Retry',
+    subscriptionLoading: 'Loading subscription…',
+    subscriptionFailed: 'Could not load subscription info. Please try again.',
+    subscriptionStatusActive: 'Trial active',
+    subscriptionStatusExpired: 'Expired',
+    subscriptionStatusUsedUp: 'Quota used up',
+    subscriptionStatusNone: 'No trial',
+    subscriptionPlanPattern: 'Plan: {plan}',
+    subscriptionExpiryPattern: 'Expires: {time}',
+    subscriptionUsagePattern: 'Used {used} · Remaining {remaining} · Total {total}',
+    subscriptionTrialName: 'Trial',
   },
 } as const;
 
@@ -215,6 +241,16 @@ const title = `${copy.pageTitle} — ${brand.name}`;
       data-msg-delete-confirm-first={copy.deleteConfirmFirst}
       data-msg-delete-confirm-second={copy.deleteConfirmSecond}
       data-msg-account-deleted={copy.msgAccountDeleted}
+      data-msg-subscription-loading={copy.subscriptionLoading}
+      data-msg-subscription-failed={copy.subscriptionFailed}
+      data-msg-subscription-status-active={copy.subscriptionStatusActive}
+      data-msg-subscription-status-expired={copy.subscriptionStatusExpired}
+      data-msg-subscription-status-used-up={copy.subscriptionStatusUsedUp}
+      data-msg-subscription-status-none={copy.subscriptionStatusNone}
+      data-msg-subscription-plan-pattern={copy.subscriptionPlanPattern}
+      data-msg-subscription-expiry-pattern={copy.subscriptionExpiryPattern}
+      data-msg-subscription-usage-pattern={copy.subscriptionUsagePattern}
+      data-msg-subscription-trial-name={copy.subscriptionTrialName}
     >
       <div class="flex gap-2 text-sm" role="tablist" aria-label={copy.tablistLabel} data-tabs>
         <button
@@ -318,8 +354,29 @@ const title = `${copy.pageTitle} — ${brand.name}`;
         </button>
       </div>
 
-      <!-- 账号管理（已登录可见）：设备会话 / 修改邮箱 / 注销账号 -->
+      <!-- 账号管理（已登录可见）：订阅/试用 / 设备会话 / 修改邮箱 / 注销账号 -->
       <div class="mt-6 space-y-6 border-t pt-5" data-account-panel hidden>
+        <section class="min-w-0 space-y-3 border-b pb-5" aria-labelledby="account-subscription-heading" data-subscription-panel hidden>
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h2 id="account-subscription-heading" class="text-base font-semibold">{copy.subscriptionHeading}</h2>
+            <button
+              type="button"
+              class="border px-2.5 py-1 text-xs font-semibold disabled:opacity-50"
+              data-subscription-retry
+              hidden
+            >
+              {copy.subscriptionRetry}
+            </button>
+          </div>
+          <p class="break-words text-sm" role="status" aria-live="polite" data-subscription-status></p>
+          <p class="break-words text-sm font-semibold" role="alert" data-subscription-error hidden></p>
+          <div class="min-w-0 space-y-1 break-words text-sm" data-subscription-details hidden>
+            <p data-subscription-plan></p>
+            <p data-subscription-expiry></p>
+            <p data-subscription-usage></p>
+          </div>
+        </section>
+
         <section class="space-y-3" aria-labelledby="account-sessions-heading">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <h2 id="account-sessions-heading" class="text-base font-semibold">{copy.sessionsHeading}</h2>
@@ -456,6 +513,7 @@ const title = `${copy.pageTitle} — ${brand.name}`;
     confirmAccountDelete,
     confirmEmailChange,
     fetchSession,
+    fetchSubscription,
     isInvalidSessionError,
     isSessionInvalid,
     isSessionNotFoundError,
@@ -473,6 +531,7 @@ const title = `${copy.pageTitle} — ${brand.name}`;
     verifyOtp,
     type AccountSession,
     type AuthMode,
+    type SubscriptionInfo,
   } from '@/lib/auth/client';
   import type { Locale } from '@/i18n/locales';
 
@@ -526,8 +585,19 @@ const title = `${copy.pageTitle} — ${brand.name}`;
     const deleteStatus = must(container.querySelector<HTMLElement>('[data-delete-status]'), 'delete-status');
     const deleteError = must(container.querySelector<HTMLElement>('[data-delete-error]'), 'delete-error');
 
+    // 订阅 / 试用区（已登录可见）
+    const subscriptionPanel = must(container.querySelector<HTMLElement>('[data-subscription-panel]'), 'subscription-panel');
+    const subscriptionStatus = must(container.querySelector<HTMLElement>('[data-subscription-status]'), 'subscription-status');
+    const subscriptionError = must(container.querySelector<HTMLElement>('[data-subscription-error]'), 'subscription-error');
+    const subscriptionDetails = must(container.querySelector<HTMLElement>('[data-subscription-details]'), 'subscription-details');
+    const subscriptionPlan = must(container.querySelector<HTMLElement>('[data-subscription-plan]'), 'subscription-plan');
+    const subscriptionExpiry = must(container.querySelector<HTMLElement>('[data-subscription-expiry]'), 'subscription-expiry');
+    const subscriptionUsage = must(container.querySelector<HTMLElement>('[data-subscription-usage]'), 'subscription-usage');
+    const subscriptionRetryButton = must(container.querySelector<HTMLButtonElement>('[data-subscription-retry]'), 'subscription-retry');
+
     let mode: AuthMode = 'login';
     let busy = false;
+    let subscriptionRequestId = 0;
 
     function setStatus(text: string): void {
       statusLine.textContent = text;
@@ -577,6 +647,90 @@ const title = `${copy.pageTitle} — ${brand.name}`;
       return value.length > max ? `${value.slice(0, max)}…` : value;
     }
 
+    function formatDateTime(ms: number): string {
+      if (!Number.isFinite(ms) || ms <= 0) return '—';
+      const date = new Date(ms);
+      if (Number.isNaN(date.getTime())) return '—';
+      const pad = (value: number): string => String(value).padStart(2, '0');
+      return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
+    }
+
+    function formatTokenCount(value: number): string {
+      const safe = Number.isFinite(value) && value > 0 ? Math.floor(value) : 0;
+      return new Intl.NumberFormat(locale === 'en' ? 'en-US' : 'zh-CN').format(safe);
+    }
+
+    function fillPattern(pattern: string, values: Record<string, string>): string {
+      let text = pattern;
+      for (const [key, value] of Object.entries(values)) {
+        text = text.split(`{${key}}`).join(value);
+      }
+      return text;
+    }
+
+    /** 订阅区块只用 textContent 渲染服务端字段（套餐名、时间、数字都按纯文本处理） */
+    function renderSubscription(info: SubscriptionInfo): void {
+      const statusKeys: Record<SubscriptionInfo['status'], string> = {
+        active: 'msgSubscriptionStatusActive',
+        expired: 'msgSubscriptionStatusExpired',
+        used_up: 'msgSubscriptionStatusUsedUp',
+        none: 'msgSubscriptionStatusNone',
+      };
+      subscriptionStatus.textContent = msg(statusKeys[info.status]);
+      const rawPlanName = info.plan ? info.plan.name : '';
+      const planName = rawPlanName === '' ? '—' : rawPlanName === '试用' ? msg('msgSubscriptionTrialName') : rawPlanName;
+      subscriptionPlan.textContent = fillPattern(msg('msgSubscriptionPlanPattern'), { plan: planName });
+      subscriptionExpiry.textContent = fillPattern(msg('msgSubscriptionExpiryPattern'), { time: formatDateTime(info.expires_ms) });
+      subscriptionUsage.textContent = fillPattern(msg('msgSubscriptionUsagePattern'), {
+        used: formatTokenCount(info.used_tokens),
+        remaining: formatTokenCount(info.remaining_tokens),
+        total: formatTokenCount(info.quota_tokens),
+      });
+      setPanelError(subscriptionError, '');
+      subscriptionRetryButton.hidden = true;
+      subscriptionDetails.hidden = false;
+    }
+
+    async function loadSubscription(): Promise<void> {
+      const token = readStoredToken();
+      if (!token) return;
+      const requestId = ++subscriptionRequestId;
+      setPanelError(subscriptionError, '');
+      subscriptionDetails.hidden = true;
+      subscriptionRetryButton.hidden = true;
+      subscriptionStatus.textContent = msg('msgSubscriptionLoading');
+      try {
+        const result = await fetchSubscription(token);
+        if (requestId !== subscriptionRequestId) return;
+        if (!result.ok) {
+          if (isSessionInvalid(result.error)) {
+            clearStoredToken();
+            setSignedOut();
+            setStatus('');
+            setError(msg('msgSessionExpired'));
+            return;
+          }
+          subscriptionStatus.textContent = '';
+          setPanelError(subscriptionError, msg('msgSubscriptionFailed'));
+          subscriptionRetryButton.hidden = false;
+          return;
+        }
+        renderSubscription(result.info);
+      } catch (error) {
+        if (requestId !== subscriptionRequestId) return;
+        if (isSessionInvalid(error)) {
+          clearStoredToken();
+          setSignedOut();
+          setStatus('');
+          setError(msg('msgSessionExpired'));
+          return;
+        }
+        subscriptionStatus.textContent = '';
+        setPanelError(subscriptionError, msg('msgSubscriptionFailed'));
+        subscriptionRetryButton.hidden = false;
+      }
+    }
+
     /** 请求进行中禁用所有提交入口：快速双击不会产生第二次请求 */
     function setBusy(next: boolean): void {
       busy = next;
@@ -592,18 +746,29 @@ const title = `${copy.pageTitle} — ${brand.name}`;
       tabs.hidden = true;
       signedInBlock.hidden = false;
       accountPanel.hidden = false;
+      subscriptionPanel.hidden = false;
       setPanelError(sessionsError, '');
       setPanelError(emailError, '');
       setPanelError(deleteError, '');
       void loadSessions();
+      void loadSubscription();
     }
 
     function setSignedOut(): void {
+      subscriptionRequestId += 1;
       emailDisplay.textContent = '';
       form.hidden = false;
       tabs.hidden = false;
       signedInBlock.hidden = true;
       accountPanel.hidden = true;
+      subscriptionPanel.hidden = true;
+      subscriptionStatus.textContent = '';
+      setPanelError(subscriptionError, '');
+      subscriptionDetails.hidden = true;
+      subscriptionPlan.textContent = '';
+      subscriptionExpiry.textContent = '';
+      subscriptionUsage.textContent = '';
+      subscriptionRetryButton.hidden = true;
       codeStep.hidden = true;
       codeInput.value = '';
       // 清空账号管理区的状态与输入（不保留任何服务端数据或验证码）
@@ -712,6 +877,11 @@ const title = `${copy.pageTitle} — ${brand.name}`;
         setBusy(false);
       }
     }
+
+    subscriptionRetryButton.addEventListener('click', () => {
+      if (busy) return;
+      void loadSubscription();
+    });
 
     sessionsRefreshButton.addEventListener('click', () => {
       if (busy) return;
